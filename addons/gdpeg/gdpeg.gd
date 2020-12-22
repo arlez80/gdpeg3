@@ -306,7 +306,7 @@ class PegGeneratorSuffix extends PegGenerator:
 			"+":
 				return PegGreedy.new( p, 1 )
 			"?":
-				return PegGreedy.new( p, 1, 1 )
+				return PegGreedy.new( p, 0, 1 )
 		return null
 
 class PegGeneratorPrefix extends PegGenerator:
@@ -536,8 +536,8 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 			PegConcat.new([
 				PegAheadNotAccept.new( p_select )
 			,	p_prefix
-			]),
-			1
+			])
+		,	1
 		)
 	,	funcref( gen, "concat" )
 	)
