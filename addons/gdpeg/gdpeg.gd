@@ -129,6 +129,16 @@ class PegLiteral extends PegTree:
 		else:
 			return PegResult.new( false )
 
+class PegAny extends PegTree:
+	func _init( ):
+		pass
+
+	func parse( buffer:String, p:int ) -> PegResult:
+		if p < buffer.length( ):
+			return PegResult.new( true, 1 )
+		else:
+			return PegResult.new( false )
+
 class PegRegex extends PegTree:
 	var regex:RegEx
 
@@ -283,6 +293,12 @@ class PegGeneratorLiteral extends PegGenerator:
 	func compile( labels:Dictionary, capture_functions:Dictionary = {} ) -> PegTree:
 		return PegCapture.new( PegLiteral.new( self.literal ) )
 
+class PegGeneratorAny extends PegGenerator:
+	func _init( ):
+		pass
+	func compile( labels:Dictionary, capture_functions:Dictionary = {} ) -> PegTree:
+		return PegCapture.new( PegAny.new( ) )
+
 class PegGeneratorRegex extends PegGenerator:
 	var pattern:String
 	var param:String
@@ -387,7 +403,7 @@ class PegGeneratorFuncs:
 	func reg_range( _pattern:Array ):
 		return PegGeneratorRegex.new( "[" + _pattern[0] + "]", "" )
 	func any( _param:String ):
-		return PegGeneratorRegex.new( ".", "" )
+		return PegGeneratorAny.new( )
 	func suffix( group:Array ):
 		if len( group ) == 2:
 			return PegGeneratorSuffix.new( group[0], group[1] )
