@@ -434,7 +434,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	]))
 	# Terminators
 	var p_name: = PegConcat.new([
-		PegCapture.new( PegRegex.new( "[A-Za-z_][A-Za-z0-9_]+" ), funcref( gen, "name" ) )
+		PegCapture.new( PegRegex.new( "[A-Za-z_][A-Za-z0-9_]*" ), funcref( gen, "name" ) )
 	,	p_space
 	])
 	var p_literal: = PegCaptureFunction.new(
@@ -581,6 +581,8 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	var root: = PegConcat.new([
 		p_space
 	,	PegGreedy.new( p_define, 1 )
+	,	p_space
+	,	PegAheadNotAccept.new( PegAny.new( ) )
 	])
 
 	var result: = root.parse( src, 0 )
