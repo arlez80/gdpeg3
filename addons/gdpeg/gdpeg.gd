@@ -18,7 +18,7 @@ class PegTree:
 	func parse( buffer:String, p:int ) -> PegResult:
 		return PegResult.new( false )
 
-class PegDebug:
+class PegDebug extends PegTree:
 	var message:String
 	var accept:bool
 
@@ -114,6 +114,22 @@ class PegCaptureRemove extends PegTree:
 			return ra
 
 		return PegResult.new( false )
+
+class PegCaptureState extends PegTree:
+	var a:PegTree
+	var f:FuncRef
+
+	func _init( _a:PegTree, _f:FuncRef = null ):
+		self.a = _a
+		self.f = _f
+
+	func parse( buffer:String, p:int ) -> PegResult:
+		var ra:PegResult = a.parse( buffer, p )
+
+		if self.f != null:
+			f.call_func( buffer, p, ra.capture )
+
+		return ra
 
 class PegLiteral extends PegTree:
 	var literal:String = ""
@@ -299,6 +315,13 @@ class PegGeneratorAny extends PegGenerator:
 	func compile( labels:Dictionary, capture_functions:Dictionary = {} ) -> PegTree:
 		return PegCapture.new( PegAny.new( ) )
 
+class PegGeneratorDebug extends PegGenerator:
+	var message:String
+	func _init( _message:String = "" ):
+		self.message = _message
+	func compile( labels:Dictionary, capture_functions:Dictionary = {} ) -> PegTree:
+		return PegDebug.new( self.message, true )
+
 class PegGeneratorRegex extends PegGenerator:
 	var pattern:String
 	var param:String
@@ -390,6 +413,8 @@ class PegGeneratorDefine extends PegGenerator:
 					pass
 			"<-":
 				tree = PegCaptureRemove.new( tree )
+			"<:":
+				tree = PegCaptureState.new( tree, capture_functions[self.name] )
 
 		return tree
 
@@ -404,6 +429,8 @@ class PegGeneratorFuncs:
 		return PegGeneratorRegex.new( "[" + _pattern[0] + "]", "" )
 	func any( _param:String ):
 		return PegGeneratorAny.new( )
+	func debug( _param:String ):
+		return PegGeneratorDebug.new( )
 	func suffix( group:Array ):
 		if len( group ) == 2:
 			return PegGeneratorSuffix.new( group[0], group[1] )
@@ -485,6 +512,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	,	funcref( gen, "reg_range" )
 	)
 	var p_any: = PegCapture.new( PegConcat.new([ PegLiteral.new( "." ), p_space ]), funcref( gen, "any" ) )
+	var p_debug: = PegCapture.new( PegConcat.new([ PegLiteral.new( "@" ), p_space ]), funcref( gen, "debug" ) )
 	# Operators
 	var p_arrow: = PegConcat.new([
 		PegCapture.new( 
@@ -492,6 +520,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 				PegLiteral.new( "=" )
 			,	PegLiteral.new( "<~" )
 			,	PegLiteral.new( "<-" )
+			,	PegLiteral.new( "<:" )
 			,	PegLiteral.new( "<" )
 			])
 		)
@@ -518,6 +547,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	,	p_regex
 	,	p_range
 	,	p_any
+	,	p_debug
 	])
 	var p_suffix: = PegCaptureFunction.new(
 		PegConcat.new([
