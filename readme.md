@@ -34,7 +34,7 @@ func show_tree( leaf:Dictionary ) -> String:
 
 func _ready( ):
 	var parser:Peg.PegTree = Peg.generate( """
-		expr < term ( ~\"[+\\-]\" term )*
+		expr < term ( ~\"[+\\-]\" term )* $
 		term < factor ( ~\"[*/]\" factor )*
 		factor < number / \"(\" expr \")\"
 		number <~ ~\"[0-9]+\"
@@ -46,9 +46,9 @@ func _ready( ):
 	var result:Peg.PegResult = parser.parse( "1+2+3*4+5", 0 )
 
 	print( result.accept )
-	print( result.capture[0] )
-
-	print( show_tree( result.capture[0] ) )
+	if result.accept:
+		print( result.capture[0] )
+		print( show_tree( result.capture[0] ) )
 ```
 
 ### Instance Notation
