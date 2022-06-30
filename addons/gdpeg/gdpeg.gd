@@ -5,6 +5,8 @@
 	MIT License
 """
 
+class_name GDPeg
+
 class PegResult:
 	var accept:bool
 	var position:int
