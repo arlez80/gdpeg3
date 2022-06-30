@@ -1,22 +1,26 @@
 """
 	Parsing Expression Grammar for Godot Engine
 		by あるる / きのもと 結衣 @arlez80
+
+	MIT License
 """
 
 class PegResult:
 	var accept:bool
+	var position:int
 	var length:int
 	var capture:Array
 	var group:bool
 
-	func _init( _accept:bool = false, _length:int = 0, _capture:Array = [] ):
+	func _init( _accept:bool, _p:int, _length:int = 0, _capture:Array = [] ):
 		self.accept = _accept
+		self.position = _p
 		self.length = _length
 		self.capture = _capture
 
 class PegTree:
 	func parse( buffer:String, p:int ) -> PegResult:
-		return PegResult.new( false )
+		return PegResult.new( false, p )
 
 class PegDebug extends PegTree:
 	var message:String
@@ -28,7 +32,7 @@ class PegDebug extends PegTree:
 
 	func parse( buffer:String, p:int ) -> PegResult:
 		printt( p, self.message )
-		return PegResult.new( self.accept )
+		return PegResult.new( self.accept, p )
 
 class PegCapture extends PegTree:
 	var a:PegTree
@@ -48,7 +52,7 @@ class PegCapture extends PegTree:
 				ra.capture = [s]
 			return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, ra.position )
 
 class PegCaptureFolding extends PegTree:
 	var a:PegTree
@@ -68,7 +72,7 @@ class PegCaptureFolding extends PegTree:
 				ra.capture = result
 			return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, ra.position )
 
 class PegCaptureGroup extends PegTree:
 	var a:PegTree
@@ -82,7 +86,7 @@ class PegCaptureGroup extends PegTree:
 			ra.group = true
 			return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, ra.position )
 
 class PegCaptureFunction extends PegTree:
 	var a:PegTree
@@ -99,7 +103,7 @@ class PegCaptureFunction extends PegTree:
 				ra.capture = [f.call_func( ra.capture )]
 			return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, ra.position )
 
 class PegCaptureRemove extends PegTree:
 	var a:PegTree
@@ -113,7 +117,7 @@ class PegCaptureRemove extends PegTree:
 			ra.capture = []
 			return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, ra.position )
 
 class PegCaptureState extends PegTree:
 	var a:PegTree
@@ -141,9 +145,9 @@ class PegLiteral extends PegTree:
 
 	func parse( buffer:String, p:int ) -> PegResult:
 		if buffer.substr( p, self.literal_length ) == self.literal:
-			return PegResult.new( true, self.literal_length )
+			return PegResult.new( true, p, self.literal_length )
 		else:
-			return PegResult.new( false )
+			return PegResult.new( false, p )
 
 class PegAny extends PegTree:
 	func _init( ):
@@ -151,9 +155,9 @@ class PegAny extends PegTree:
 
 	func parse( buffer:String, p:int ) -> PegResult:
 		if p < buffer.length( ):
-			return PegResult.new( true, 1 )
+			return PegResult.new( true, p, 1 )
 		else:
-			return PegResult.new( false )
+			return PegResult.new( false, p )
 
 class PegRegex extends PegTree:
 	var regex:RegEx
@@ -166,12 +170,12 @@ class PegRegex extends PegTree:
 		var result:RegExMatch = self.regex.search( buffer, p )
 
 		if result == null:
-			return PegResult.new( false )
+			return PegResult.new( false, p )
 
 		if result.get_start( ) == p:
-			return PegResult.new( true, len( result.strings[0] ) )
+			return PegResult.new( true, p, len( result.strings[0] ) )
 		else:
-			return PegResult.new( false )
+			return PegResult.new( false, p )
 
 class PegConcat extends PegTree:
 	var a:Array
@@ -186,7 +190,7 @@ class PegConcat extends PegTree:
 		for t in self.a:
 			var ra:PegResult = t.parse( buffer, p )
 			if not ra.accept:
-				return PegResult.new( false )
+				return PegResult.new( false, ra.position )
 			p += ra.length
 			total_length += ra.length
 			if ra.group:
@@ -194,7 +198,7 @@ class PegConcat extends PegTree:
 			else:
 				total_capture += ra.capture
 
-		return PegResult.new( true, total_length, total_capture )
+		return PegResult.new( true, p, total_length, total_capture )
 
 class PegSelect extends PegTree:
 	var a:Array = []
@@ -203,12 +207,16 @@ class PegSelect extends PegTree:
 		self.a = _a
 
 	func parse( buffer:String, p:int ) -> PegResult:
+		var max_p:int = p
+
 		for t in self.a:
 			var ra:PegResult = t.parse( buffer, p )
+			if max_p < ra.position:
+				max_p = ra.position
 			if ra.accept:
 				return ra
 
-		return PegResult.new( false )
+		return PegResult.new( false, max_p )
 
 class PegGreedy extends PegTree:
 	var a:PegTree
@@ -241,7 +249,14 @@ class PegGreedy extends PegTree:
 			if self.length != -1 and self.length <= count:
 				break
 
-		return PegResult.new( self.least <= count, total_length, total_capture )
+		return PegResult.new( self.least <= count, p, total_length, total_capture )
+
+class PegEnd extends PegTree:
+	func _init( ):
+		pass
+
+	func parse( buffer:String, p:int ) -> PegResult:
+		return PegResult.new( buffer.length( ) <= p, p )
 
 class PegAheadAccept extends PegTree:
 	var a:PegTree
@@ -250,7 +265,7 @@ class PegAheadAccept extends PegTree:
 		self.a = _a
 
 	func parse( buffer:String, p:int ) -> PegResult:
-		return PegResult.new( self.a.parse( buffer, p ).accept, 0 )
+		return PegResult.new( self.a.parse( buffer, p ).accept, p, 0 )
 
 class PegAheadNotAccept extends PegTree:
 	var a:PegTree
@@ -259,7 +274,7 @@ class PegAheadNotAccept extends PegTree:
 		self.a = _a
 
 	func parse( buffer:String, p:int ) -> PegResult:
-		return PegResult.new( not self.a.parse( buffer, p ).accept, 0 )
+		return PegResult.new( not self.a.parse( buffer, p ).accept, p, 0 )
 
 static func capture( _a:PegTree, _f:FuncRef = null ) -> PegTree:
 	return PegCapture.new( _a, _f )
@@ -418,6 +433,12 @@ class PegGeneratorDefine extends PegGenerator:
 
 		return tree
 
+class PegGeneratorEnd extends PegGenerator:
+	func _init( ):
+		pass
+	func compile( labels:Dictionary, capture_functions:Dictionary = {} ) -> PegTree:
+		return PegEnd.new( )
+
 class PegGeneratorFuncs:
 	func name( _name:String ):
 		return PegGeneratorName.new( _name )
@@ -445,6 +466,8 @@ class PegGeneratorFuncs:
 		return PegGeneratorSelect.new( group )
 	func define( group:Array ):
 		return PegGeneratorDefine.new( group[0].name, group[1], group[2] )
+	func end( _param:String ):
+		return PegGeneratorEnd.new( )
 
 static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree:
 	var gen: = PegGeneratorFuncs.new( )
@@ -513,6 +536,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	)
 	var p_any: = PegCapture.new( PegConcat.new([ PegLiteral.new( "." ), p_space ]), funcref( gen, "any" ) )
 	var p_debug: = PegCapture.new( PegConcat.new([ PegLiteral.new( "@" ), p_space ]), funcref( gen, "debug" ) )
+	var p_end: = PegCapture.new( PegConcat.new([ PegLiteral.new( "$" ), p_space ]), funcref( gen, "end" ) )
 	# Operators
 	var p_arrow: = PegConcat.new([
 		PegCapture.new( 
@@ -548,6 +572,7 @@ static func generate( src:String, capture_functions:Dictionary = {} ) -> PegTree
 	,	p_range
 	,	p_any
 	,	p_debug
+	,	p_end
 	])
 	var p_suffix: = PegCaptureFunction.new(
 		PegConcat.new([
