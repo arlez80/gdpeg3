@@ -11,8 +11,6 @@
 ### Text Notation
 
 ```
-const Peg: = preload( "res://addons/gdpeg/gdpeg.gd")
-
 func number( s:String ):
 	return { "number": int(s) }
 
@@ -33,7 +31,7 @@ func show_tree( leaf:Dictionary ) -> String:
 		return leaf.number
 
 func _ready( ):
-	var parser:Peg.PegTree = Peg.generate( """
+	var parser:GDPeg.PegTree = GDPeg.generate( """
 		expr < term ( ~\"[+\\-]\" term )* $
 		term < factor ( ~\"[*/]\" factor )*
 		factor < number / \"(\" expr \")\"
@@ -43,7 +41,7 @@ func _ready( ):
 	,	"term": funcref( self, "binop_non_folding" )
 	,	"number": funcref( self, "number" )
 	} )
-	var result:Peg.PegResult = parser.parse( "1+2+3*4+5", 0 )
+	var result:GDPeg.PegResult = parser.parse( "1+2+3*4+5", 0 )
 
 	print( result.accept )
 	if result.accept:
@@ -56,8 +54,6 @@ func _ready( ):
 結構柔軟に書ける。
 
 ```
-const Peg: = preload( "res://addons/gdpeg/gdpeg.gd")
-
 func number( s:String ):
 	return { "number": int(s) }
 
@@ -75,18 +71,18 @@ func show_tree( leaf:Dictionary ) -> String:
 		return leaf.number
 
 func _ready( ):
-	var number:Peg.PegTree = Peg.capture( Peg.regex( "[0-9]+" ), funcref( self, "number" ) )
-	var term:Peg.PegTree = Peg.capture_folding(
-		Peg.concat([
+	var number:GDPeg.PegTree = GDPeg.capture( GDPeg.regex( "[0-9]+" ), funcref( self, "number" ) )
+	var term:GDPeg.PegTree = GDPeg.capture_folding(
+		GDPeg.concat([
 			number,
-			Peg.greedy(
-				Peg.capture_group(
-					Peg.concat([
-						Peg.capture(
-							Peg.select([
-								Peg.literal( "*" ),
-								Peg.literal( "/" ),
-								Peg.literal( "%" ),
+			GDPeg.greedy(
+				GDPeg.capture_group(
+					GDPeg.concat([
+						GDPeg.capture(
+							GDPeg.select([
+								GDPeg.literal( "*" ),
+								GDPeg.literal( "/" ),
+								GDPeg.literal( "%" ),
 							])
 						),
 						number,
@@ -97,16 +93,16 @@ func _ready( ):
 		]),
 		funcref( self, "binop" )
 	)
-	var expr:Peg.PegTree = Peg.capture_folding(
-		Peg.concat([
+	var expr:GDPeg.PegTree = GDPeg.capture_folding(
+		GDPeg.concat([
 			term,
-			Peg.greedy(
-				Peg.capture_group(
-					Peg.concat([
-						Peg.capture(
-							Peg.select([
-								Peg.literal( "+" ),
-								Peg.literal( "-" ),
+			GDPeg.greedy(
+				GDPeg.capture_group(
+					GDPeg.concat([
+						GDPeg.capture(
+							GDPeg.select([
+								GDPeg.literal( "+" ),
+								GDPeg.literal( "-" ),
 							])
 						),
 						term,
@@ -117,8 +113,8 @@ func _ready( ):
 		]),
 		funcref( self, "binop" )
 	)
-	var parser:Peg.PegTree = expr
-	var result:Peg.PegResult = parser.parse( "1+2+3*4+5", 0 )
+	var parser:GDPeg.PegTree = expr
+	var result:GDPeg.PegResult = parser.parse( "1+2+3*4+5", 0 )
 
 	print( result.accept )
 	print( result.capture[0] )
