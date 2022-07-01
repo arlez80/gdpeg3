@@ -4,6 +4,8 @@ It is implementation of [Parsing Expression Grammar](https://bford.info/pub/lang
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/E1E44AWTA)
 
+If you want to parse GDScript on GDScript, so Check [GDScript Parsers](https://bitbucket.org/arlez80/godot-byte-code-parser)!
+
 ## Help
 
 [Document](https://bitbucket.org/arlez80/gdpeg/wiki/Home)
