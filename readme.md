@@ -1,5 +1,7 @@
 # "GDPeg" Parsing Expression Grammar for GDScript
 
+It is implementation of [Parsing Expression Grammar](https://bford.info/pub/lang/peg.pdf).
+
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/E1E44AWTA)
 
 ## Help
