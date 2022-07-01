@@ -2,6 +2,9 @@
 	Parsing Expression Grammar for Godot Engine
 		by あるる / きのもと 結衣 @arlez80
 
+	See also:
+		https://bford.info/pub/lang/peg.pdf
+
 	MIT License
 """
 
@@ -21,7 +24,10 @@ class PegResult:
 		self.capture = _capture
 
 class PegTree:
-	func parse( buffer:String, p:int ) -> PegResult:
+	func parse( buffer:String, p:int = 0 ) -> PegResult:
+		return self._parse( buffer, p )
+
+	func _parse( buffer:String, p:int ) -> PegResult:
 		return PegResult.new( false, p )
 
 class PegDebug extends PegTree:
@@ -32,7 +38,7 @@ class PegDebug extends PegTree:
 		self.message = _message
 		self.accept = _accept
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		printt( p, self.message )
 		return PegResult.new( self.accept, p )
 
@@ -44,7 +50,7 @@ class PegCapture extends PegTree:
 		self.a = _a
 		self.f = _f
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 		if ra.accept:
 			var s:String = buffer.substr( p, ra.length )
@@ -64,7 +70,7 @@ class PegCaptureFolding extends PegTree:
 		self.a = _a
 		self.f = _f
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 		if ra.accept:
 			if 0 < len( ra.capture ):
@@ -82,7 +88,7 @@ class PegCaptureGroup extends PegTree:
 	func _init( _a:PegTree ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 		if ra.accept:
 			ra.group = true
@@ -98,7 +104,7 @@ class PegCaptureFunction extends PegTree:
 		self.a = _a
 		self.f = _f
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 		if ra.accept:
 			if self.f != null:
@@ -113,7 +119,7 @@ class PegCaptureRemove extends PegTree:
 	func _init( _a:PegTree ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 		if ra.accept:
 			ra.capture = []
@@ -129,7 +135,7 @@ class PegCaptureState extends PegTree:
 		self.a = _a
 		self.f = _f
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var ra:PegResult = a.parse( buffer, p )
 
 		if self.f != null:
@@ -145,7 +151,7 @@ class PegLiteral extends PegTree:
 		self.literal = s
 		self.literal_length = len( s )
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		if buffer.substr( p, self.literal_length ) == self.literal:
 			return PegResult.new( true, p, self.literal_length )
 		else:
@@ -155,7 +161,7 @@ class PegAny extends PegTree:
 	func _init( ):
 		pass
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		if p < buffer.length( ):
 			return PegResult.new( true, p, 1 )
 		else:
@@ -168,7 +174,7 @@ class PegRegex extends PegTree:
 		self.regex = RegEx.new( )
 		self.regex.compile( pattern )
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var result:RegExMatch = self.regex.search( buffer, p )
 
 		if result == null:
@@ -185,7 +191,7 @@ class PegConcat extends PegTree:
 	func _init( _a:Array ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var total_length:int = 0
 		var total_capture:Array = []
 
@@ -208,7 +214,7 @@ class PegSelect extends PegTree:
 	func _init( _a:Array ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var max_p:int = p
 
 		for t in self.a:
@@ -230,7 +236,7 @@ class PegGreedy extends PegTree:
 		self.least = _least
 		self.length = _length
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		var total_length:int = 0
 		var total_capture:Array = []
 		var count:int = 0
@@ -257,7 +263,7 @@ class PegEnd extends PegTree:
 	func _init( ):
 		pass
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		return PegResult.new( buffer.length( ) <= p, p )
 
 class PegAheadAccept extends PegTree:
@@ -266,7 +272,7 @@ class PegAheadAccept extends PegTree:
 	func _init( _a:PegTree ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		return PegResult.new( self.a.parse( buffer, p ).accept, p, 0 )
 
 class PegAheadNotAccept extends PegTree:
@@ -275,7 +281,7 @@ class PegAheadNotAccept extends PegTree:
 	func _init( _a:PegTree ):
 		self.a = _a
 
-	func parse( buffer:String, p:int ) -> PegResult:
+	func _parse( buffer:String, p:int ) -> PegResult:
 		return PegResult.new( not self.a.parse( buffer, p ).accept, p, 0 )
 
 static func capture( _a:PegTree, _f:FuncRef = null ) -> PegTree:
